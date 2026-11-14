@@ -33,59 +33,14 @@
  */
 package fr.paris.lutece.plugins.rest.service;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Map.Entry;
-
-import org.apache.commons.lang3.StringUtils;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import org.eclipse.microprofile.config.Config;
-import org.eclipse.microprofile.config.ConfigProvider;
-
-import fr.paris.lutece.plugins.rest.service.mediatype.RestMediaTypes;
 import jakarta.ws.rs.ApplicationPath;
 import jakarta.ws.rs.core.Application;
-import jakarta.ws.rs.core.MediaType;
 
+/**
+ * Lutece REST application. The extension based media type mapping (e.g. .json) is done by
+ * {@link fr.paris.lutece.plugins.rest.filter.MediaTypeExtensionRequestFilter}.
+ */
 @ApplicationPath( RestConstants.APP_PATH )
 public class LuteceRestApplication extends Application
 {
-    
-    private static final Logger LOGGER = LogManager.getLogger( RestConstants.REST_LOGGER );
-
-    @Override
-    public Map<String, Object> getProperties( )
-    {
-        Map<String, Object> mapExtensionToMediaType = new HashMap<>( );
-
-        // map default ".extension" to MediaType
-        mapExtensionToMediaType.put( "atom", MediaType.APPLICATION_ATOM_XML_TYPE );
-        mapExtensionToMediaType.put( "xml", MediaType.APPLICATION_XML_TYPE );
-        mapExtensionToMediaType.put( "json", MediaType.APPLICATION_JSON_TYPE );
-        mapExtensionToMediaType.put( "kml", RestMediaTypes.APPLICATION_KML_TYPE );
-        
-        // add specific extensions
-        Config config = ConfigProvider.getConfig( );
-        Map<String, String> mapMediaTypeMapping = config.getOptionalValue( "rest.mediaTypeMapping", Map.class ).orElse( new HashMap<>( 0 ) );
-        
-        for ( Entry<String, String> mapping : mapMediaTypeMapping.entrySet( ) )
-        {
-            String strExtension = mapping.getKey( );
-            MediaType mediaType = MediaType.valueOf( mapping.getValue( ));
-            
-            if ( StringUtils.isNotBlank( strExtension ) && ( mediaType != null ) )
-            {
-                mapExtensionToMediaType.put( strExtension, mediaType );
-            }
-            else
-            {
-                LOGGER.error( "Can't add media type mapping for extension : " + strExtension + ", mediatype : " + mediaType
-                        + ". Please check your context configuration." );
-            }
-        }
-        
-        return mapExtensionToMediaType;
-    }
-    
 }
