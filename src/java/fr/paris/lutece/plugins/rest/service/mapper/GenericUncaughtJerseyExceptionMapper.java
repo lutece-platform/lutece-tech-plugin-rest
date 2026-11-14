@@ -60,7 +60,9 @@ public abstract class GenericUncaughtJerseyExceptionMapper<T extends WebApplicat
     {
         LOGGER.error( "REST : Uncaught REST exception occured :: {}", exception.getMessage( ) );
         final Response exResponse = exception.getResponse( );
-        return Response.status( exResponse.getStatus( ) ).entity( this.getBody( exception ) ).type( exResponse.getMediaType( ) ).build( );
+        // keep the headers of the original response (e.g. Allow for a 405)
+        return Response.status( exResponse.getStatus( ) ).replaceAll( exResponse.getHeaders( ) ).entity( this.getBody( exception ) )
+                .type( exResponse.getMediaType( ) ).build( );
     }
 
     protected abstract E getBody( final T exception );

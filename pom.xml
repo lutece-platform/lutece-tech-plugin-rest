@@ -59,6 +59,20 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
+        <!-- Tests -->
+        <dependency>
+            <groupId>fr.paris.lutece.plugins</groupId>
+            <artifactId>library-lutece-unit-testing</artifactId>
+            <type>jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jboss.resteasy</groupId>
+            <artifactId>resteasy-core</artifactId>
+            <version>6.2.10.Final</version>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <scm>
