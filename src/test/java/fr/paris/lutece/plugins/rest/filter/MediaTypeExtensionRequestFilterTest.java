@@ -35,6 +35,14 @@ package fr.paris.lutece.plugins.rest.filter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Map;
+import java.util.Set;
+
+import org.eclipse.microprofile.config.Config;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.eclipse.microprofile.config.spi.ConfigProviderResolver;
+import org.eclipse.microprofile.config.spi.ConfigSource;
+
 import org.jboss.resteasy.mock.MockDispatcherFactory;
 import org.jboss.resteasy.mock.MockHttpRequest;
 import org.jboss.resteasy.mock.MockHttpResponse;
@@ -82,10 +90,52 @@ public class MediaTypeExtensionRequestFilterTest
 
     private Dispatcher createDispatcher( )
     {
+        return createDispatcher( new MediaTypeExtensionRequestFilter( "csv=text/csv" ) );
+    }
+
+    private Dispatcher createDispatcher( MediaTypeExtensionRequestFilter filter )
+    {
         Dispatcher dispatcher = MockDispatcherFactory.createDispatcher( );
         dispatcher.getRegistry( ).addPerRequestResource( ItemResource.class );
-        dispatcher.getProviderFactory( ).registerProviderInstance( new MediaTypeExtensionRequestFilter( "csv=text/csv" ) );
+        dispatcher.getProviderFactory( ).registerProviderInstance( filter );
         return dispatcher;
+    }
+
+    /**
+     * Config source holding one property, with a higher ordinal than the default sources
+     */
+    private static class SinglePropertyConfigSource implements ConfigSource
+    {
+        private final Map<String, String> _mapProperties;
+
+        SinglePropertyConfigSource( String strName, String strValue )
+        {
+            _mapProperties = Map.of( strName, strValue );
+        }
+
+        @Override
+        public Set<String> getPropertyNames( )
+        {
+            return _mapProperties.keySet( );
+        }
+
+        @Override
+        public String getValue( String strPropertyName )
+        {
+            return _mapProperties.get( strPropertyName );
+        }
+
+        @Override
+        public String getName( )
+        {
+            return "test-rest-media-type-mapping";
+        }
+
+        @Override
+        public int getOrdinal( )
+        {
+            return 1000;
+        }
     }
 
     @Test
@@ -135,5 +185,43 @@ public class MediaTypeExtensionRequestFilterTest
 
         assertEquals( 5, filter.getMediaTypeMapping( ).size( ) );
         assertEquals( MediaType.TEXT_PLAIN_TYPE, filter.getMediaTypeMapping( ).get( "txt" ) );
+    }
+
+    @Test
+    public void testExtensionConfiguredThroughMicroProfileConfig( ) throws Exception
+    {
+        ConfigProviderResolver resolver = ConfigProviderResolver.instance( );
+        ClassLoader classLoader = Thread.currentThread( ).getContextClassLoader( );
+        resolver.releaseConfig( ConfigProvider.getConfig( classLoader ) );
+        Config config = resolver.getBuilder( ).addDefaultSources( )
+                .withSources( new SinglePropertyConfigSource( "rest.mediaTypeMapping", " csv = text/csv , txt=text/plain" ) ).build( );
+        resolver.registerConfig( config, classLoader );
+
+        try
+        {
+            MediaTypeExtensionRequestFilter filter = new MediaTypeExtensionRequestFilter( );
+            assertEquals( MediaType.valueOf( "text/csv" ), filter.getMediaTypeMapping( ).get( "csv" ) );
+            assertEquals( MediaType.TEXT_PLAIN_TYPE, filter.getMediaTypeMapping( ).get( "txt" ) );
+            assertEquals( MediaType.APPLICATION_JSON_TYPE, filter.getMediaTypeMapping( ).get( "json" ) );
+
+            MockHttpResponse response = new MockHttpResponse( );
+            createDispatcher( filter ).invoke( MockHttpRequest.get( "/items/1.csv" ), response );
+
+            assertEquals( 200, response.getStatus( ) );
+            assertEquals( "id\n1", response.getContentAsString( ) );
+        }
+        finally
+        {
+            resolver.releaseConfig( config );
+        }
+    }
+
+    @Test
+    public void testInvalidConfiguredMediaTypeIsIgnored( )
+    {
+        MediaTypeExtensionRequestFilter filter = new MediaTypeExtensionRequestFilter( "foo=text,csv=text/csv" );
+
+        assertEquals( 5, filter.getMediaTypeMapping( ).size( ) );
+        assertEquals( MediaType.valueOf( "text/csv" ), filter.getMediaTypeMapping( ).get( "csv" ) );
     }
 }
