@@ -63,7 +63,7 @@ public abstract class GenericUncaughtExceptionMapper<T extends Throwable, E> imp
     @Override
     public Response toResponse( final T exception )
     {
-        LOGGER.error( "REST : Uncaught exception occured :: {}", exception.getMessage( ) );
+        LOGGER.error( "REST : Uncaught exception occured :: {}", exception.getMessage( ), exception );
         return Response.status( getStatus( exception ) ).entity( getBody( exception ) ).type( getType( ) ).build( );
     }
 

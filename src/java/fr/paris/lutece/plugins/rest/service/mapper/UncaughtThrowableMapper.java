@@ -53,10 +53,17 @@ public class UncaughtThrowableMapper extends GenericUncaughtExceptionMapper<Thro
         return Status.INTERNAL_SERVER_ERROR;
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The message of an unexpected exception (SQL text, class and field names...) is not sent to the caller: it is in the
+     * log, with the stack trace.
+     * </p>
+     */
     @Override
     protected String getBody( final Throwable exception )
     {
-        return ERROR_DURING_TREATMENT + " :: " + exception.getMessage( );
+        return ERROR_DURING_TREATMENT;
     }
 
     @Override
