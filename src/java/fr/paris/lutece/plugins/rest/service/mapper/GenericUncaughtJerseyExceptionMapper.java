@@ -58,8 +58,16 @@ public abstract class GenericUncaughtJerseyExceptionMapper<T extends WebApplicat
     @Override
     public Response toResponse( final T exception )
     {
-        LOGGER.error( "REST : Uncaught REST exception occured :: {}", exception.getMessage( ) );
         final Response exResponse = exception.getResponse( );
+        if ( exResponse.getStatusInfo( ).getFamily( ) == Response.Status.Family.CLIENT_ERROR )
+        {
+            // the request is wrong (unknown resource, method or media type): this is not an error of the application
+            LOGGER.info( "REST : request refused with the status {} :: {}", exResponse.getStatus( ), exception.getMessage( ) );
+        }
+        else
+        {
+            LOGGER.error( "REST : Uncaught REST exception occured :: {}", exception.getMessage( ) );
+        }
         // keep the headers of the original response (e.g. Allow for a 405)
         return Response.status( exResponse.getStatus( ) ).replaceAll( exResponse.getHeaders( ) ).entity( this.getBody( exception ) )
                 .type( exResponse.getMediaType( ) ).build( );
