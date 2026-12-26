@@ -3,7 +3,7 @@
     <parent>
         <artifactId>lutece-global-pom</artifactId>
         <groupId>fr.paris.lutece.tools</groupId>
-        <version>8.1.0</version>
+        <version>8.1.1-SNAPSHOT</version>
     </parent>
 	
     <modelVersion>4.0.0</modelVersion>
@@ -51,7 +51,7 @@
         <dependency>
             <groupId>fr.paris.lutece.plugins</groupId>
             <artifactId>library-core-utils</artifactId>
-            <version>[1.0.1-beta-01,)</version>
+            <version>[1.0.3-SNAPSHOT,)</version>
             <type>jar</type> 
         </dependency>        
         <dependency>
@@ -67,10 +67,22 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.jboss.resteasy</groupId>
             <artifactId>resteasy-core</artifactId>
             <version>6.2.10.Final</version>
             <scope>test</scope>
+            <exclusions>
+                <!-- older than the one of library-lutece-unit-testing -->
+                <exclusion>
+                    <groupId>org.eclipse.angus</groupId>
+                    <artifactId>angus-activation</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
     </dependencies>

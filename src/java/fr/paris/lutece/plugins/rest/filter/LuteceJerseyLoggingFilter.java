@@ -33,10 +33,7 @@
  */
 package fr.paris.lutece.plugins.rest.filter;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.time.DateFormatUtils;
 import org.apache.logging.log4j.LogManager;
@@ -44,11 +41,9 @@ import org.apache.logging.log4j.Logger;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 
 import fr.paris.lutece.plugins.rest.service.RestConstants;
+import fr.paris.lutece.util.http.LogFacts;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ContainerResponseContext;
@@ -56,14 +51,16 @@ import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.ext.Provider;
 
+/**
+ * Logs the REST requests and responses when rest.log.activated is set : method, path, status, names of the headers, never a value nor a body
+ */
 @Provider
 public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, ContainerResponseFilter
 {
     private static final Logger LOGGER = LogManager.getLogger( RestConstants.REST_LOGGER );
-    private static final ObjectMapper mapper = new ObjectMapper( ).enable( SerializationFeature.INDENT_OUTPUT );
     private static final String HTTP_RESPONSE_LABEL = "HTTP RESPONSE\n";
     private static final String HTTP_REQUEST_LABEL = "HTTP REQUEST\n";
-    private static final String HEADERS_LABEL = "Header: ";
+    private static final String HEADERS_LABEL = "Headers: ";
     private static final String DATE_LABEL = "Date: ";
     private static final String STATUS_LABEL = "Status: ";
     private static final String METHOD_LABEL = "Method: ";
@@ -72,6 +69,7 @@ public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, Contai
     private static final String ENTITY_LABEL = "Entity: ";
     private static final String USER_LABEL = "User: ";
     private static final String NO_USER = "no user";
+    private static final String AUTHENTICATED_USER = "authenticated";
     private static final String DATE_PATTERN = "dd-MM-yyyy HH:mm:ss.SSS";
     private static final String LOG_ACTIVATED = "rest.log.activated";
 
@@ -145,7 +143,7 @@ public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, Contai
         }
         if ( responseContext.getEntity( ) != null )
         {
-            sb.append( ENTITY_LABEL ).append( this.prettyPrint( responseContext.getEntity( ) ) );
+            sb.append( ENTITY_LABEL ).append( responseContext.getEntity( ).getClass( ).getSimpleName( ) );
         }
         return sb.toString( );
     }
@@ -159,66 +157,20 @@ public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, Contai
         }
         sb.append( METHOD_LABEL ).append( requestContext.getMethod( ) ).append( "\n" );
         sb.append( ENDPOINT_LABEL ).append( requestContext.getUriInfo( ).getBaseUri( ) ).append( "\n" );
-        sb.append( PATH_LABEL ).append( requestContext.getUriInfo( ).getPath( ) ).append( "\n" );
+        sb.append( PATH_LABEL ).append( LogFacts.pathWithoutQuery( requestContext.getUriInfo( ).getPath( ) ) ).append( "\n" );
         sb.append( USER_LABEL )
-                .append( requestContext.getSecurityContext( ).getUserPrincipal( ) == null ? NO_USER : requestContext.getSecurityContext( ).getUserPrincipal( ) )
+                .append( requestContext.getSecurityContext( ).getUserPrincipal( ) == null ? NO_USER : AUTHENTICATED_USER )
                 .append( "\n" );
         if ( withHeaders )
         {
             sb.append( this.formatHeaders( requestContext.getHeaders( ) ) ).append( "\n" );
         }
-        sb.append( ENTITY_LABEL ).append( this.formatEntityBody( requestContext ) );
+        sb.append( ENTITY_LABEL ).append( requestContext.hasEntity( ) ? "present, declared length " + requestContext.getLength( ) : "none" );
         return sb.toString( );
     }
 
     private String formatHeaders( final MultivaluedMap<String, String> headers )
     {
-        return headers.entrySet( ).stream( ).map( entry -> HEADERS_LABEL + entry.getKey( ) + ": " + entry.getValue( ) ).collect( Collectors.joining( "\n" ) );
-    }
-
-    private String formatEntityBody( final ContainerRequestContext requestContext )
-    {
-
-        try ( final InputStream in = requestContext.getEntityStream( ) )
-        {
-            final StringBuilder b = new StringBuilder( );
-            final byte [ ] requestEntity = in.readAllBytes( );
-            if ( requestEntity.length > 0 )
-            {
-                b.append( new String( requestEntity ) );
-            }
-            requestContext.setEntityStream( new ByteArrayInputStream( requestEntity ) );
-            return this.prettyPrint( b.toString( ) );
-        }
-        catch( final Exception ex )
-        {
-            LOGGER.debug( "Error while reading request entity", ex );
-        }
-
-        return "";
-    }
-
-    public String prettyPrint( final String strEntity )
-    {
-        try
-        {
-            return this.prettyPrint( mapper.readValue( strEntity, Object.class ) );
-        }
-        catch( final JsonProcessingException e )
-        {
-            return strEntity;
-        }
-    }
-
-    public String prettyPrint( final Object entity )
-    {
-        try
-        {
-            return mapper.writeValueAsString( entity );
-        }
-        catch( final JsonProcessingException e )
-        {
-            return entity.toString( );
-        }
+        return HEADERS_LABEL + LogFacts.names( headers.keySet( ) );
     }
 }
