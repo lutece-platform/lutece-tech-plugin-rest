@@ -37,13 +37,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.jboss.resteasy.mock.MockDispatcherFactory;
 import org.jboss.resteasy.mock.MockHttpRequest;
 import org.jboss.resteasy.mock.MockHttpResponse;
 import org.jboss.resteasy.spi.Dispatcher;
 import org.junit.jupiter.api.Test;
 
+import fr.paris.lutece.plugins.rest.service.RestConstants;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -63,6 +67,13 @@ public class UncaughtJerseyExceptionMapperTest
         {
             return "[]";
         }
+
+        @GET
+        @Path( "failure" )
+        public String getFailure( )
+        {
+            throw new InternalServerErrorException( "canary-message", new IllegalStateException( "canary-cause" ) );
+        }
     }
 
     @Test
@@ -80,5 +91,49 @@ public class UncaughtJerseyExceptionMapperTest
         Object allow = response.getOutputHeaders( ).getFirst( HttpHeaders.ALLOW );
         assertNotNull( allow, "the Allow header of the 405 response must be kept" );
         assertTrue( allow.toString( ).contains( "GET" ) );
+    }
+
+    /**
+     * The message of the exception of an unknown resource holds the whole url
+     */
+    @Test
+    public void testNoQueryNorMessageInTheLogs( ) throws Exception
+    {
+        Dispatcher dispatcher = MockDispatcherFactory.createDispatcher( );
+        dispatcher.getRegistry( ).addPerRequestResource( ItemResource.class );
+        dispatcher.getProviderFactory( ).registerProvider( UncaughtJerseyExceptionMapper.class );
+        List<String> listMessages = new java.util.concurrent.CopyOnWriteArrayList<>( );
+        org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( RestConstants.REST_LOGGER );
+        org.apache.logging.log4j.Level level = logger.getLevel( );
+        org.apache.logging.log4j.core.appender.AbstractAppender appender = new org.apache.logging.log4j.core.appender.AbstractAppender( "logContent", null, null,
+                true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY )
+        {
+            @Override
+            public void append( org.apache.logging.log4j.core.LogEvent event )
+            {
+                listMessages.add( event.getMessage( ).getFormattedMessage( ) + " " + event.getThrown( ) );
+            }
+        };
+        appender.start( );
+        logger.addAppender( appender );
+        logger.setLevel( org.apache.logging.log4j.Level.ALL );
+        try
+        {
+            for ( String strUri : List.of( "/unknown?token=canary-token", "/items/failure?token=canary-token" ) )
+            {
+                dispatcher.invoke( MockHttpRequest.get( strUri ), new MockHttpResponse( ) );
+            }
+        }
+        finally
+        {
+            logger.removeAppender( appender );
+            logger.setLevel( level );
+            appender.stop( );
+        }
+        assertEquals( 2, listMessages.size( ), listMessages.toString( ) );
+        assertTrue( listMessages.get( 0 ).contains( "status 404 :: NotFoundException on the path /unknown" ), listMessages.toString( ) );
+        assertTrue( listMessages.get( 1 ).contains( "status 500, InternalServerErrorException, cause java.lang.IllegalStateException, on the path /items/failure" ),
+                listMessages.toString( ) );
+        assertTrue( listMessages.stream( ).noneMatch( m -> m.contains( "canary" ) ), listMessages.toString( ) );
     }
 }
