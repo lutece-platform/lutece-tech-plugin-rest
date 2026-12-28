@@ -68,7 +68,7 @@ public abstract class GenericUncaughtJerseyExceptionMapper<T extends WebApplicat
         if ( exResponse.getStatusInfo( ).getFamily( ) == Response.Status.Family.CLIENT_ERROR )
         {
             // the request is wrong (unknown resource, method or media type): this is not an error of the application
-            LOGGER.info( "REST : request refused with the status {} :: {} on the path {}", exResponse.getStatus( ), exception.getClass( ).getSimpleName( ),
+            LOGGER.debug( "REST : request refused with the status {} :: {} on the path {}", exResponse.getStatus( ), exception.getClass( ).getSimpleName( ),
                     getPath( ) );
         }
         else
