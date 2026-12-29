@@ -45,6 +45,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.Logger;
+import fr.paris.lutece.plugins.rest.service.RestConstants;
+import org.apache.logging.log4j.LogManager;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 import jakarta.ws.rs.WebApplicationException;
@@ -63,6 +66,7 @@ import jakarta.ws.rs.ext.MessageBodyWriter;
  */
 public abstract class AbstractWriter<E> implements MessageBodyWriter<List<E>>
 {
+    private static final Logger LOGGER = LogManager.getLogger( RestConstants.REST_LOGGER );
     // ERROR CODE
     private static final String ERROR_CODE = "1";
 
@@ -153,6 +157,7 @@ public abstract class AbstractWriter<E> implements MessageBodyWriter<List<E>>
         else
         {
             // Not well configured
+            LOGGER.error( "The writer {} has no formatter, the resource cannot be written", getClass( ).getName( ) );
             throw new WebApplicationException( Status.INTERNAL_SERVER_ERROR );
         }
     }
