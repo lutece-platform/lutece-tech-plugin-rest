@@ -52,4 +52,13 @@ public class RestAuthenticatorRequestFilterIpTest
         assertEquals( "invalid", RestAuthenticatorRequestFilter.clientIp( "10.1.2.3 event=x" ) );
         assertEquals( "invalid", RestAuthenticatorRequestFilter.clientIp( "1".repeat( 60 ) ) );
     }
+
+    @Test
+    public void testThePathNamesNobody( )
+    {
+        assertEquals( "/lutece/rest/plugin/v1", RestAuthenticatorRequestFilter.target( "/lutece/rest/plugin/v1" ) );
+        assertEquals( "/lutece/rest/plugin/v1/...", RestAuthenticatorRequestFilter.target( "/lutece/rest/plugin/v1/user/12?key=a" ) );
+        assertEquals( "/rest/user/?", RestAuthenticatorRequestFilter.target( "/rest/user/a@b.fr" ) );
+        assertEquals( "/rest/user/?", RestAuthenticatorRequestFilter.target( "/rest/user/a%40b.fr" ) );
+    }
 }
