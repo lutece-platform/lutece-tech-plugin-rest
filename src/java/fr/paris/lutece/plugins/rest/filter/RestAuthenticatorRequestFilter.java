@@ -36,6 +36,7 @@ package fr.paris.lutece.plugins.rest.filter;
 import fr.paris.lutece.util.http.LogFacts;
 import fr.paris.lutece.util.http.SecurityUtil;
 import java.io.IOException;
+import java.util.regex.Pattern;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -63,6 +64,7 @@ public class RestAuthenticatorRequestFilter implements ContainerRequestFilter
 
     private static final Logger LOGGER = LogManager.getLogger( RestConstants.REST_LOGGER );
     private static final Logger SECURITY_LOGGER = LogManager.getLogger( "lutece.security" );
+    private static final Pattern PATTERN_IP = Pattern.compile( "[0-9A-Fa-f.:]{2,45}(%[A-Za-z0-9._-]{1,20})?" );
     private static final String SECURITY_ACTIVATED = "rest.security.activated";
     
     @Inject 
@@ -96,12 +98,28 @@ public class RestAuthenticatorRequestFilter implements ContainerRequestFilter
             {
                 // same form as SecurityRefusalLog of the core, that this plugin does not depend on
                 SECURITY_LOGGER.warn( "Request refused: event=access.denied reason=not_authenticated account=- ip={} target={}",
-                        ( ) -> SecurityUtil.getRealIp( _httpRequest ).replaceAll( "[^0-9A-Fa-f.:]", "?" ), ( ) -> LogFacts.pathWithoutQuery( _httpRequest.getRequestURI( ) ) );
+                        ( ) -> clientIp( SecurityUtil.getRealIp( _httpRequest ) ), ( ) -> LogFacts.pathWithoutQuery( _httpRequest.getRequestURI( ) ) );
                 requestContext.abortWith( Response.status( Response.Status.UNAUTHORIZED ).build( ) );
             }
         }
     }
     
+    /**
+     * Gives the address to write in the security log
+     *
+     * @param strIp
+     *            the address of the client, or null
+     * @return the address, "-" when there is none, "invalid" for a value that has not the form of an address
+     */
+    static String clientIp( String strIp )
+    {
+        if ( strIp == null || strIp.isBlank( ) )
+        {
+            return "-";
+        }
+        return PATTERN_IP.matcher( strIp ).matches( ) ? strIp : "invalid";
+    }
+
     private boolean isRequestAuthenticated(HttpServletRequest httpRequest) {
         return _requestAuthenticator.isRequestAuthenticated( httpRequest );
     }
