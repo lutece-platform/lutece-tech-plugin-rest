@@ -116,5 +116,6 @@ public class LuteceJerseyLoggingFilterTest
         assertTrue( strLog.contains( "Method: POST" ) && strLog.contains( "Path: form/3" ) && strLog.contains( "Status: 500" ), strLog );
         assertTrue( strLog.contains( "Authorization" ) && strLog.contains( "Cookie" ), strLog );
         assertTrue( !strLog.contains( "canary" ), strLog );
+        assertTrue( listMessages.stream( ).noneMatch( s -> s.contains( "\n" ) ), "one line for each response" );
     }
 }

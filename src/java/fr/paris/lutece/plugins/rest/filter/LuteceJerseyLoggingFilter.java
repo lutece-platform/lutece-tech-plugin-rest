@@ -58,8 +58,11 @@ import jakarta.ws.rs.ext.Provider;
 public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, ContainerResponseFilter
 {
     private static final Logger LOGGER = LogManager.getLogger( RestConstants.REST_LOGGER );
-    private static final String HTTP_RESPONSE_LABEL = "HTTP RESPONSE\n";
-    private static final String HTTP_REQUEST_LABEL = "HTTP REQUEST\n";
+    private static final String HTTP_RESPONSE_LABEL = "HTTP RESPONSE ";
+    private static final String HTTP_REQUEST_LABEL = "HTTP REQUEST ";
+    private static final String SEPARATOR = ", ";
+    private static final int HTTP_REDIRECT = 300;
+    private static final int HTTP_SERVER_ERROR = 500;
     private static final String HEADERS_LABEL = "Headers: ";
     private static final String DATE_LABEL = "Date: ";
     private static final String STATUS_LABEL = "Status: ";
@@ -103,27 +106,20 @@ public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, Contai
     {
         if ( _config.getOptionalValue( LOG_ACTIVATED, Boolean.class ).orElse( false ) )
         {
-            if ( responseContext.getStatus( ) >= 500 )
+            // the cause of a 5xx is written by the exception mappers; a 3xx or a 4xx can be caused at will by a caller
+            if ( responseContext.getStatus( ) >= HTTP_SERVER_ERROR )
             {
-                if ( !LOGGER.isDebugEnabled( ) && !LOGGER.isInfoEnabled( ) )
-                {
-                    LOGGER.error( HTTP_REQUEST_LABEL + this.formatRequest( requestContext, false ) );
-                }
-                LOGGER.error( HTTP_RESPONSE_LABEL + this.formatResponse( responseContext, false ) );
+                LOGGER.warn( "{}{}, {}", HTTP_RESPONSE_LABEL, this.formatResponse( responseContext, false ), this.formatRequest( requestContext, false ) );
             }
             else
             {
-                if ( responseContext.getStatus( ) >= 300 )
+                if ( responseContext.getStatus( ) >= HTTP_REDIRECT )
                 {
-                    if ( !LOGGER.isDebugEnabled( ) && !LOGGER.isInfoEnabled( ) )
-                    {
-                        LOGGER.warn( HTTP_REQUEST_LABEL + this.formatRequest( requestContext, false ) );
-                    }
-                    LOGGER.warn( HTTP_RESPONSE_LABEL + this.formatResponse( responseContext, false ) );
+                    LOGGER.info( "{}{}, {}", HTTP_RESPONSE_LABEL, this.formatResponse( responseContext, false ), this.formatRequest( requestContext, false ) );
                 }
                 else
                 {
-                    LOGGER.debug( HTTP_RESPONSE_LABEL + this.formatResponse( responseContext, true ) );
+                    LOGGER.debug( "{}{}", ( ) -> HTTP_RESPONSE_LABEL, ( ) -> this.formatResponse( responseContext, true ) );
                 }
             }
         }
@@ -134,12 +130,12 @@ public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, Contai
         final StringBuilder sb = new StringBuilder( );
         if ( responseContext.getDate( ) != null )
         {
-            sb.append( DATE_LABEL ).append( DateFormatUtils.format( responseContext.getDate( ), DATE_PATTERN ) ).append( "\n" );
+            sb.append( DATE_LABEL ).append( DateFormatUtils.format( responseContext.getDate( ), DATE_PATTERN ) ).append( SEPARATOR );
         }
-        sb.append( STATUS_LABEL ).append( responseContext.getStatus( ) ).append( "\n" );
+        sb.append( STATUS_LABEL ).append( responseContext.getStatus( ) ).append( SEPARATOR );
         if ( withHeaders )
         {
-            sb.append( this.formatHeaders( responseContext.getStringHeaders( ) ) ).append( "\n" );
+            sb.append( this.formatHeaders( responseContext.getStringHeaders( ) ) ).append( SEPARATOR );
         }
         if ( responseContext.getEntity( ) != null )
         {
@@ -153,17 +149,17 @@ public class LuteceJerseyLoggingFilter implements ContainerRequestFilter, Contai
         final StringBuilder sb = new StringBuilder( );
         if ( requestContext.getDate( ) != null )
         {
-            sb.append( DATE_LABEL ).append( DateFormatUtils.format( requestContext.getDate( ), DATE_PATTERN ) ).append( "\n" );
+            sb.append( DATE_LABEL ).append( DateFormatUtils.format( requestContext.getDate( ), DATE_PATTERN ) ).append( SEPARATOR );
         }
-        sb.append( METHOD_LABEL ).append( requestContext.getMethod( ) ).append( "\n" );
-        sb.append( ENDPOINT_LABEL ).append( requestContext.getUriInfo( ).getBaseUri( ) ).append( "\n" );
-        sb.append( PATH_LABEL ).append( LogFacts.pathWithoutQuery( requestContext.getUriInfo( ).getPath( ) ) ).append( "\n" );
+        sb.append( METHOD_LABEL ).append( requestContext.getMethod( ) ).append( SEPARATOR );
+        sb.append( ENDPOINT_LABEL ).append( requestContext.getUriInfo( ).getBaseUri( ) ).append( SEPARATOR );
+        sb.append( PATH_LABEL ).append( LogFacts.pathWithoutQuery( requestContext.getUriInfo( ).getPath( ) ) ).append( SEPARATOR );
         sb.append( USER_LABEL )
                 .append( requestContext.getSecurityContext( ).getUserPrincipal( ) == null ? NO_USER : AUTHENTICATED_USER )
-                .append( "\n" );
+                .append( SEPARATOR );
         if ( withHeaders )
         {
-            sb.append( this.formatHeaders( requestContext.getHeaders( ) ) ).append( "\n" );
+            sb.append( this.formatHeaders( requestContext.getHeaders( ) ) ).append( SEPARATOR );
         }
         sb.append( ENTITY_LABEL ).append( requestContext.hasEntity( ) ? "present, declared length " + requestContext.getLength( ) : "none" );
         return sb.toString( );
