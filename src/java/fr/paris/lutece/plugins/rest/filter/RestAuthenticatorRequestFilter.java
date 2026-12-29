@@ -33,6 +33,8 @@
  */
 package fr.paris.lutece.plugins.rest.filter;
 
+import fr.paris.lutece.util.http.LogFacts;
+import fr.paris.lutece.util.http.SecurityUtil;
 import java.io.IOException;
 
 import org.apache.logging.log4j.LogManager;
@@ -60,6 +62,7 @@ public class RestAuthenticatorRequestFilter implements ContainerRequestFilter
 {
 
     private static final Logger LOGGER = LogManager.getLogger( RestConstants.REST_LOGGER );
+    private static final Logger SECURITY_LOGGER = LogManager.getLogger( "lutece.security" );
     private static final String SECURITY_ACTIVATED = "rest.security.activated";
     
     @Inject 
@@ -91,6 +94,9 @@ public class RestAuthenticatorRequestFilter implements ContainerRequestFilter
             }
             else
             {
+                // same form as SecurityRefusalLog of the core, that this plugin does not depend on
+                SECURITY_LOGGER.warn( "Request refused: event=access.denied reason=not_authenticated account=- ip={} target={}",
+                        ( ) -> SecurityUtil.getRealIp( _httpRequest ).replaceAll( "[^0-9A-Fa-f.:]", "?" ), ( ) -> LogFacts.pathWithoutQuery( _httpRequest.getRequestURI( ) ) );
                 requestContext.abortWith( Response.status( Response.Status.UNAUTHORIZED ).build( ) );
             }
         }
